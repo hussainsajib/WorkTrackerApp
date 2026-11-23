@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, nativeImage, dialog, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, nativeImage, dialog, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, TaskStore, CommentStore, PomodoroStore, ActivityStore, ReminderStore, TaskReminderStore, SettingsStore, ConfigStore, todayStr, localDayRangeIso } = require('./src/db');
@@ -19,6 +19,10 @@ let mainWindow = null;
 let tray = null;
 let isQuitting = false;
 let scheduler = null;
+let widgetWindow = null;
+let widgetReady = false;
+let widgetDragOrigin = null; // window position at drag start
+let widgetState = null; // last { started, running, paused, mode, label, time } from the renderer
 
 let activeDbPath = null;
 let db, tasks, comments, pomodoro, activity, reminders, taskReminders, settings, config;
@@ -69,6 +73,76 @@ function createWindow() {
       mainWindow.hide();
     }
   });
+
+  // The floating timer pill appears only while the main window is out of sight.
+  ['minimize', 'restore', 'show', 'hide'].forEach((evt) => mainWindow.on(evt, updateWidget));
+}
+
+const WIDGET_W = 240;
+const WIDGET_H = 44;
+
+function createWidgetWindow() {
+  const saved = settings.get('pomodoroWidgetPos', null);
+  let x;
+  let y;
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    // Clamp onto whichever display it falls on (or the nearest one), so an
+    // unplugged monitor can't leave the pill stranded off-screen.
+    const wa = screen.getDisplayMatching({ x: saved.x, y: saved.y, width: WIDGET_W, height: WIDGET_H }).workArea;
+    x = Math.min(Math.max(saved.x, wa.x), wa.x + wa.width - WIDGET_W);
+    y = Math.min(Math.max(saved.y, wa.y), wa.y + wa.height - WIDGET_H);
+  } else {
+    const wa = screen.getPrimaryDisplay().workArea;
+    x = wa.x + wa.width - WIDGET_W - 16;
+    y = wa.y + 16;
+  }
+
+  widgetReady = false;
+  widgetWindow = new BrowserWindow({
+    width: WIDGET_W,
+    height: WIDGET_H,
+    x,
+    y,
+    frame: false,
+    transparent: true,
+    hasShadow: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: false, // clicking it must not steal focus from the app being worked in
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'src', 'widget', 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+  widgetWindow.setAlwaysOnTop(true, 'screen-saver');
+  widgetWindow.loadFile(path.join(__dirname, 'src', 'widget', 'widget.html'));
+  widgetWindow.webContents.on('did-finish-load', () => {
+    widgetReady = true;
+    if (widgetState) widgetWindow.webContents.send('widget:state', widgetState);
+  });
+  widgetWindow.on('closed', () => {
+    widgetWindow = null;
+    widgetReady = false;
+  });
+}
+
+function updateWidget() {
+  const mainHidden = !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized() || !mainWindow.isVisible();
+  const shouldShow = !isQuitting && mainHidden && !!(widgetState && widgetState.started);
+  if (shouldShow) {
+    if (!widgetWindow) createWidgetWindow();
+    if (widgetReady) widgetWindow.webContents.send('widget:state', widgetState);
+    if (!widgetWindow.isVisible()) widgetWindow.showInactive();
+  } else if (widgetWindow && widgetWindow.isVisible()) {
+    widgetWindow.hide();
+  }
 }
 
 function createTray() {
@@ -219,6 +293,50 @@ function setupIpc() {
   });
   ipcMain.handle('pomodoro:taskStats', (_e, { taskId }) => pomodoro.getStatsForTask(taskId));
   ipcMain.handle('pomodoro:todayCount', () => pomodoro.getTodaySessionCount(localDayRangeIso()));
+  // Floating timer pill: the main renderer pushes its state here; the pill's
+  // buttons come back as widget:toggle / widget:open.
+  ipcMain.handle('pomodoro:widgetState', (_e, state) => {
+    widgetState = state;
+    updateWidget();
+    return true;
+  });
+  ipcMain.handle('widget:toggle', () => {
+    sendToRenderer('pomodoro:toggleRequest');
+    return true;
+  });
+  // Manual drag of the pill (native -webkit-app-region drag stopped responding
+  // after the first move). setBounds, not setPosition, so DPI scaling can't
+  // nudge the size.
+  ipcMain.handle('widget:dragStart', () => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return false;
+    const [x, y] = widgetWindow.getPosition();
+    widgetDragOrigin = { x, y };
+    return true;
+  });
+  ipcMain.handle('widget:dragMove', (_e, { dx, dy }) => {
+    if (!widgetWindow || widgetWindow.isDestroyed() || !widgetDragOrigin) return false;
+    widgetWindow.setBounds({
+      x: Math.round(widgetDragOrigin.x + dx),
+      y: Math.round(widgetDragOrigin.y + dy),
+      width: WIDGET_W,
+      height: WIDGET_H,
+    });
+    return true;
+  });
+  ipcMain.handle('widget:dragEnd', () => {
+    if (!widgetWindow || widgetWindow.isDestroyed() || !widgetDragOrigin) return false;
+    widgetDragOrigin = null;
+    const [x, y] = widgetWindow.getPosition();
+    settings.set('pomodoroWidgetPos', { x, y });
+    return true;
+  });
+  ipcMain.handle('widget:open', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+    return true;
+  });
 
   ipcMain.handle('activity:listForDate', (_e, { dateStr }) => activity.listForDate(dateStr));
   ipcMain.handle('activity:datesWithActivity', () => activity.listDatesWithActivity());
@@ -480,6 +598,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (widgetWindow) widgetWindow.destroy();
   if (scheduler) scheduler.stop();
   if (db) db.close();
 });

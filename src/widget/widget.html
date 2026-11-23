@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'" />
+<title>Work Tracker timer</title>
+<link rel="stylesheet" href="widget.css" />
+</head>
+<body>
+  <div class="pill" id="pill" data-mode="focus">
+    <span class="dot" id="dot"></span>
+    <span class="label" id="label">Focus</span>
+    <span class="time" id="time">00:00</span>
+    <button type="button" class="btn" id="toggle" title="Pause" aria-label="Pause"></button>
+    <button type="button" class="btn" id="open" title="Open Work Tracker" aria-label="Open Work Tracker"></button>
+  </div>
+  <script src="widget.js"></script>
+</body>
+</html>

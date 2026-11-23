@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('api', {
     recordSession: (taskId, durationSeconds) => ipcRenderer.invoke('pomodoro:recordSession', { taskId, durationSeconds }),
     taskStats: (taskId) => ipcRenderer.invoke('pomodoro:taskStats', { taskId }),
     todayCount: () => ipcRenderer.invoke('pomodoro:todayCount'),
+    pushWidgetState: (state) => ipcRenderer.invoke('pomodoro:widgetState', state),
+    onToggleRequest: (cb) => ipcRenderer.on('pomodoro:toggleRequest', () => cb()),
   },
   activityLog: {
     listForDate: (dateStr) => ipcRenderer.invoke('activity:listForDate', { dateStr }),

@@ -70,6 +70,27 @@ function renderPomodoroClock() {
   const modeLabel = { focus: 'Focus', short: 'Short Break', long: 'Long Break' }[pomodoro.mode];
   document.getElementById('pomo-mode').textContent = modeLabel;
   document.getElementById('pomo-count').textContent = pomodoro.focusCount;
+  syncWidget(modeLabel);
+}
+
+// Pushes the timer state to the floating pill (shown by main.js while this
+// window is minimized or hidden). "started" = running, or paused part-way.
+let lastWidgetKey = null;
+function syncWidget(modeLabel) {
+  const started = pomodoro.running || pomodoro.remaining < pomodoroDurationFor(pomodoro.mode);
+  const time = `${pad(Math.floor(pomodoro.remaining / 60))}:${pad(pomodoro.remaining % 60)}`;
+  const state = {
+    started,
+    running: pomodoro.running,
+    paused: started && !pomodoro.running,
+    mode: pomodoro.mode,
+    label: modeLabel,
+    time,
+  };
+  const key = JSON.stringify(state);
+  if (key === lastWidgetKey) return;
+  lastWidgetKey = key;
+  window.api.pomodoro.pushWidgetState(state);
 }
 
 // focusCount is seeded from the database (not just incremented in memory)
@@ -187,6 +208,7 @@ function startPomodoroForTask(taskId) {
   document.getElementById('pomo-pause').disabled = false;
   document.getElementById('pomo-task-select').disabled = true;
   pomodoro.timerId = setInterval(pomodoroTick, 1000);
+  renderPomodoroClock();
 }
 
 // Row-level "quick start" — selects the task in the Pomodoro tab's picker,
@@ -251,6 +273,15 @@ export function setupPomodoro() {
     updatePomodoroStartAvailability();
     document.getElementById('pomo-pause').disabled = true;
     taskSelect.disabled = false;
+    renderPomodoroClock();
+  });
+
+  // Pause/Resume pressed on the floating pill: drive the same buttons.
+  window.api.pomodoro.onToggleRequest(() => {
+    const pauseBtn = document.getElementById('pomo-pause');
+    const startBtn = document.getElementById('pomo-start');
+    if (!pauseBtn.disabled) pauseBtn.click();
+    else if (!startBtn.disabled) startBtn.click();
   });
 
   document.getElementById('pomo-reset').addEventListener('click', () => {

@@ -1,0 +1,60 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  user-select: none;
+}
+
+.pill {
+  box-sizing: border-box;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  border-radius: 22px;
+  background: rgba(30, 34, 44, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f3f4f6;
+  cursor: move; /* dragged manually in widget.js, not via -webkit-app-region */
+  touch-action: none;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444; /* focus */
+  flex: none;
+}
+.pill[data-mode="short"] .dot,
+.pill[data-mode="long"] .dot { background: #22c55e; } /* break */
+.pill[data-paused="true"] .dot { background: #9ca3af; }
+
+.label { font-size: 12px; color: #d1d5db; white-space: nowrap; }
+.pill[data-paused="true"] .label::after { content: ' (paused)'; color: #9ca3af; }
+
+.time {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn {
+  cursor: pointer;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f3f4f6;
+}
+.btn:hover { background: rgba(255, 255, 255, 0.22); }
+.btn svg { width: 14px; height: 14px; fill: currentColor; }
