@@ -1,3 +1,5 @@
+import { TRASH_ICON_SVG } from '../core/icons.js';
+
 export async function renderReminders() {
   const list = document.getElementById('reminder-list');
   const items = await window.api.reminders.list();
@@ -18,23 +20,27 @@ export async function renderReminders() {
     time.textContent = r.time;
     row.appendChild(time);
 
+    // A checkbox styled as a round radio dot (still click-to-toggle, which a
+    // real radio input can't do). No text; state is in the tooltip.
     const toggle = document.createElement('input');
     toggle.type = 'checkbox';
+    toggle.className = 'reminder-toggle';
     toggle.checked = !!r.enabled;
+    const setTitle = () => { toggle.title = toggle.checked ? 'Enabled (click to disable)' : 'Disabled (click to enable)'; };
+    setTitle();
     toggle.addEventListener('change', async () => {
+      setTitle();
+      row.classList.toggle('disabled', !toggle.checked);
       await window.api.reminders.setEnabled(r.id, toggle.checked);
     });
+    row.classList.toggle('disabled', !r.enabled);
     row.appendChild(toggle);
-
-    const label = document.createElement('span');
-    label.textContent = r.enabled ? 'enabled' : 'disabled';
-    label.className = 'hint';
-    toggle.addEventListener('change', () => { label.textContent = toggle.checked ? 'enabled' : 'disabled'; });
-    row.appendChild(label);
 
     const remove = document.createElement('button');
     remove.className = 'remove-btn';
-    remove.textContent = 'Remove';
+    remove.title = 'Remove reminder';
+    remove.setAttribute('aria-label', 'Remove reminder');
+    remove.innerHTML = TRASH_ICON_SVG;
     remove.addEventListener('click', async () => {
       await window.api.reminders.remove(r.id);
       renderReminders();

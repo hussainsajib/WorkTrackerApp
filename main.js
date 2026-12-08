@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, nativeImage, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, nativeImage, nativeTheme, dialog, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { openDatabase, TaskStore, CommentStore, PomodoroStore, ActivityStore, ReminderStore, TaskReminderStore, SettingsStore, ConfigStore, todayStr, localDayRangeIso } = require('./src/db');
@@ -380,6 +380,7 @@ function setupIpc() {
   ipcMain.handle('settings:get', (_e, { key, fallback }) => settings.get(key, fallback));
   ipcMain.handle('settings:set', (_e, { key, value }) => {
     settings.set(key, value);
+    if (key === 'theme') applyNativeTheme(value);
     return true;
   });
 
@@ -560,6 +561,12 @@ app.on('second-instance', () => {
   }
 });
 
+// Makes the native title bar (and other OS chrome) follow the app's theme
+// setting: 'light' / 'dark' force it, anything else follows Windows.
+function applyNativeTheme(theme) {
+  nativeTheme.themeSource = theme === 'light' || theme === 'dark' ? theme : 'system';
+}
+
 app.whenReady().then(() => {
   const resolved = resolveDbPath(app.getPath('userData'));
   activeDbPath = resolved.path;
@@ -573,6 +580,7 @@ app.whenReady().then(() => {
   settings = new SettingsStore(db);
   config = new ConfigStore(settings);
 
+  applyNativeTheme(settings.get('theme', 'system'));
   setupIpc();
   createWindow();
   createTray();

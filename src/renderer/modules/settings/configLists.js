@@ -1,4 +1,5 @@
 import { populateSelectSticky } from '../core/dom.js';
+import { ARROW_DOWN_ICON_SVG, ARROW_UP_ICON_SVG, TRASH_ICON_SVG } from '../core/icons.js';
 import { CONFIG } from '../core/state.js';
 import { refreshPomodoroTaskOptions } from '../pomodoro/pomodoro.js';
 import { renderTasks } from '../tasks/allTasks.js';
@@ -22,20 +23,25 @@ function renderConfigList(key, list) {
     row.appendChild(name);
 
     const upBtn = document.createElement('button');
-    upBtn.textContent = 'Up';
+    upBtn.innerHTML = ARROW_UP_ICON_SVG;
+    upBtn.title = 'Move up';
+    upBtn.setAttribute('aria-label', 'Move up');
     upBtn.disabled = idx === 0;
     upBtn.addEventListener('click', () => reorderConfigItem(key, idx, idx - 1));
     row.appendChild(upBtn);
 
     const downBtn = document.createElement('button');
-    downBtn.textContent = 'Down';
+    downBtn.innerHTML = ARROW_DOWN_ICON_SVG;
+    downBtn.title = 'Move down';
+    downBtn.setAttribute('aria-label', 'Move down');
     downBtn.disabled = idx === list.length - 1;
     downBtn.addEventListener('click', () => reorderConfigItem(key, idx, idx + 1));
     row.appendChild(downBtn);
 
     const removeBtn = document.createElement('button');
     removeBtn.className = 'config-remove';
-    removeBtn.textContent = 'Remove';
+    removeBtn.innerHTML = TRASH_ICON_SVG;
+    removeBtn.setAttribute('aria-label', 'Remove');
     removeBtn.disabled = list.length <= 1;
     removeBtn.title = list.length <= 1 ? 'At least one is required' : 'Remove';
     removeBtn.addEventListener('click', () => removeConfigItem(key, idx));

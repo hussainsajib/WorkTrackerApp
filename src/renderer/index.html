@@ -127,16 +127,21 @@
     </section>
 
     <section id="tab-settings" class="tab-panel">
+      <div class="settings-page-head">
+        <h2>Settings</h2>
+        <p>Reminders, appearance, timers and your data.</p>
+      </div>
+
       <div class="settings-block">
         <h2>Reminders</h2>
-        <p class="hint">Get a notification at each of these times, every day, to log your work.</p>
         <div id="reminder-list" class="reminder-list"></div>
         <form id="reminder-add-form">
           <input type="time" id="reminder-time-input" required />
-          <button type="submit">Add reminder</button>
+          <button type="submit">Add</button>
         </form>
       </div>
 
+      <div class="settings-row-pair">
       <div class="settings-block">
         <h2>Appearance</h2>
         <label class="checkbox-row">
@@ -156,6 +161,7 @@
           Launch Work Tracker automatically when I log into Windows
         </label>
       </div>
+      </div>
 
       <div class="settings-block">
         <h2>Pomodoro timing</h2>
@@ -166,12 +172,10 @@
           <label>Sessions before long break <input type="number" id="pomo-cycle" min="1" max="12" value="4" /></label>
           <label>Reset to Focus daily at <input type="time" id="pomo-reset-time" value="00:00" /></label>
         </div>
-        <p class="hint">If you leave a break sitting unstarted past this time each day, opening Pomodoro will show Focus instead of picking up yesterday's break.</p>
       </div>
 
       <div class="settings-block">
         <h2>Task types</h2>
-        <p class="hint">Shown in the type dropdown, in this order.</p>
         <div id="config-taskTypes-list" class="config-list"></div>
         <form class="config-add-form" data-config="taskTypes">
           <input type="text" class="config-add-input" placeholder="New type name" autocomplete="off" required />
@@ -181,7 +185,6 @@
 
       <div class="settings-block">
         <h2>Priorities</h2>
-        <p class="hint">Order matters — tasks are sorted with the top priority shown first.</p>
         <div id="config-priorities-list" class="config-list"></div>
         <form class="config-add-form" data-config="priorities">
           <input type="text" class="config-add-input" placeholder="New priority name" autocomplete="off" required />
@@ -201,7 +204,7 @@
         <div id="db-location-status" class="hint"></div>
       </div>
 
-      <div class="settings-block">
+      <div class="settings-block danger-zone">
         <h2>Data</h2>
         <p class="hint">Export everything (tasks, comments, pomodoro history, settings) as a JSON file, or wipe the database to start fresh.</p>
         <div class="data-actions">

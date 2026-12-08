@@ -8,6 +8,8 @@ One file per block on the Settings tab. Each has a `setup*` function called from
 - `dbLocation.js` — shows the database path and triggers move / use existing / use default. Each choice restarts the app via the main process (`dbLocation:*` IPC; logic in `../../../dbLocation.js`).
 - `dataActions.js` — export to JSON and reset the database.
 
+Styling: all Settings-page styling is scoped under `#tab-settings` in `../../styles.css` (section headers, toggle switch on `#login-item-toggle`, divided list rows, `.danger-zone` on the Data block). Keep new rules scoped the same way so other tabs are unaffected.
+
 Adding a setting
 1. Add the markup in `../../index.html` (`#tab-settings`).
 2. Persist with `window.api.settings.get(key, fallback)` / `.set(key, value)`.
