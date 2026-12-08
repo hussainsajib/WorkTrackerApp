@@ -43,15 +43,19 @@ function mostRecentResetBoundary(resetTimeStr) {
   return candidate.getTime();
 }
 
-// If idle in a break that was left unstarted since before today's
-// configured reset time, snap back to Focus instead of showing yesterday's
-// leftover break.
+// Once the configured daily reset time has passed since the timer last
+// changed stage while idle, start a fresh day: the long-break cycle counter
+// goes back to 0 and a break left unstarted snaps back to Focus (a focus
+// stage, including one paused part-way, is left as is).
 export function checkDayResetForFocus() {
-  if (pomodoro.running || pomodoro.mode === 'focus') return;
+  if (pomodoro.running) return;
   if (mostRecentResetBoundary(pomodoro.settings.resetTime) > pomodoro.modeSetAt) {
-    pomodoro.mode = 'focus';
-    pomodoro.remaining = pomodoroDurationFor('focus');
-    pomodoro.endAt = null;
+    pomodoro.cyclePosition = 0;
+    if (pomodoro.mode !== 'focus') {
+      pomodoro.mode = 'focus';
+      pomodoro.remaining = pomodoroDurationFor('focus');
+      pomodoro.endAt = null;
+    }
     pomodoro.modeSetAt = Date.now();
     renderPomodoroClock();
   }
@@ -197,6 +201,8 @@ async function markTaskInProgressIfNeeded(taskId) {
 // Shared by the Pomodoro tab's own Start button and the quick-start button
 // on task rows — begins a focus/break countdown for the given task.
 function startPomodoroForTask(taskId) {
+  // The app can sit in the tray across the reset time, so re-check on Start.
+  checkDayResetForFocus();
   pomodoro.selectedTaskId = taskId;
   pomodoro.running = true;
   pomodoro.endAt = Date.now() + pomodoro.remaining * 1000;
@@ -256,6 +262,8 @@ export function buildPomodoroStartButton(task) {
 
 export function setupPomodoro() {
   const taskSelect = document.getElementById('pomo-task-select');
+  // Apply the daily reset even if the app stays open on this tab overnight.
+  setInterval(checkDayResetForFocus, 60 * 1000);
   taskSelect.addEventListener('change', () => {
     pomodoro.selectedTaskId = taskSelect.value ? Number(taskSelect.value) : null;
     updatePomodoroStartAvailability();
