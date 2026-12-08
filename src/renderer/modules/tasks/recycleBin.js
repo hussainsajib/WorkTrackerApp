@@ -1,3 +1,4 @@
+import { paintBadge } from '../core/colors.js';
 import { friendlyDateTime } from '../core/format.js';
 import { activateTab } from '../nav/tabs.js';
 import { refreshAfterTaskChange } from './refresh.js';
@@ -53,7 +54,8 @@ function renderRecycleBinRow(task) {
   row.appendChild(main);
 
   const badge = document.createElement('span');
-  badge.className = `type-badge ${task.type}`;
+  badge.className = 'type-badge';
+  paintBadge(badge, 'taskTypes', task.type);
   badge.textContent = task.type;
   row.appendChild(badge);
 

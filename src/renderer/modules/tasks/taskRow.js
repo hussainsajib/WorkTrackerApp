@@ -1,3 +1,4 @@
+import { colorFor, paintBadge } from '../core/colors.js';
 import { populateSelectWithCurrent } from '../core/dom.js';
 import { dueInfo, formatDuration, friendlyDate } from '../core/format.js';
 import { TRASH_ICON_SVG } from '../core/icons.js';
@@ -19,7 +20,8 @@ export function renderTaskRow(task, { showDateBadge, showPomodoroStart } = {}) {
 
   if (task.priority && task.priority !== 'Neutral') {
     const pDot = document.createElement('span');
-    pDot.className = `priority-dot ${task.priority}`;
+    pDot.className = 'priority-dot';
+    pDot.style.background = colorFor('priorities', task.priority);
     pDot.title = `${task.priority} priority`;
     row.appendChild(pDot);
   }
@@ -60,7 +62,8 @@ export function renderTaskRow(task, { showDateBadge, showPomodoroStart } = {}) {
   row.appendChild(main);
 
   const badge = document.createElement('span');
-  badge.className = `type-badge ${task.type}`;
+  badge.className = 'type-badge';
+  paintBadge(badge, 'taskTypes', task.type);
   badge.textContent = task.type;
   row.appendChild(badge);
 

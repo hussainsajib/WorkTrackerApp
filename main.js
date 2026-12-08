@@ -271,6 +271,8 @@ function setupIpc() {
   ipcMain.handle('config:getAll', () => config.getAll());
   ipcMain.handle('config:setTaskTypes', (_e, { list }) => { config.setTaskTypes(list); return config.getTaskTypes(); });
   ipcMain.handle('config:setPriorities', (_e, { list }) => { config.setPriorities(list); return config.getPriorities(); });
+  ipcMain.handle('config:setColor', (_e, { kind, name, color }) => config.setColor(kind, name, color));
+  ipcMain.handle('config:rename', (_e, { kind, from, to }) => config.renameItem(kind, from, to));
 
   ipcMain.handle('comments:list', (_e, { taskId }) => comments.list(taskId));
   ipcMain.handle('comments:add', (_e, { taskId, text }) => {

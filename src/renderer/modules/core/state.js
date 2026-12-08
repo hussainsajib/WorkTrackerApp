@@ -1,6 +1,9 @@
 // Shared renderer state. ES module bindings can't be reassigned by importers,
 // so mutable globals live as properties on `state`; CONFIG is mutated in place.
-export const CONFIG = { taskTypes: [], priorities: [], statuses: [], doneStatus: 'Done', inProgressStatus: 'In progress' };
+export const CONFIG = {
+  taskTypes: [], priorities: [], statuses: [], doneStatus: 'Done', inProgressStatus: 'In progress',
+  colors: { taskTypes: {}, priorities: {} }, // name -> '#rrggbb' for each type/priority
+};
 
 export const state = {
   todayStr: null,

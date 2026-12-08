@@ -147,7 +147,23 @@ html, body {
   flex: 0 0 auto;
 }
 
-#quick-add-form select { flex: 0 0 auto; max-width: 110px; }
+#quick-add-form select { flex: 0 0 auto; max-width: 100px; }
+
+/* Slightly smaller type and fields so the whole row fits comfortably. */
+#quick-add-form input,
+#quick-add-form select,
+#quick-add-form button {
+  font-size: 12px;
+}
+#quick-add-form input,
+#quick-add-form select {
+  padding: 5px 8px;
+  min-height: 30px;
+}
+#quick-add-form button[type="submit"] { padding: 5px 12px; }
+#quick-add-form input[type="date"] { width: 120px; }
+#quick-add-form input[type="time"] { width: 88px; }
+#qa-ref { width: 100px; }
 
 input, select, button, textarea {
   font-family: inherit;
@@ -340,23 +356,17 @@ main {
   background: var(--muted);
 }
 
-.type-badge.Ticket { background: var(--ticket); }
-.type-badge.Infra { background: var(--infra); }
-.type-badge.Ad-hoc { background: var(--adhoc); }
-
+/* Type/priority capsule colors are set inline from Settings (core/colors.js). */
 .priority-badge {
   font-size: 11px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
   white-space: nowrap;
-  border: 1px solid var(--border);
+  border: 1px solid var(--muted);
+  background: var(--muted);
+  color: white;
 }
-
-.priority-badge.Highest { color: white; background: var(--blocked); border-color: var(--blocked); }
-.priority-badge.High { color: var(--adhoc); border-color: var(--adhoc); }
-.priority-badge.Low { color: var(--muted); }
-.priority-badge.Neutral { display: none; }
 
 /* Compact color-only priority indicator used in task rows (daily/weekly/search) */
 .priority-dot {
@@ -366,10 +376,6 @@ main {
   border-radius: 50%;
   background: var(--muted);
 }
-
-.priority-dot.Highest { background: var(--blocked); }
-.priority-dot.High { background: var(--adhoc); }
-.priority-dot.Low { background: var(--muted); }
 
 .task-row .task-main {
   flex: 1;
@@ -826,6 +832,51 @@ main {
 }
 #tab-settings .config-item button svg { width: 16px; height: 16px; }
 #tab-settings .config-item button:hover:not(:disabled) { background: var(--border); }
+
+/* Drag handle and drop indicators for reordering */
+#tab-settings .config-grip {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+  cursor: grab;
+  padding: 2px 0;
+}
+#tab-settings .config-grip svg { width: 16px; height: 16px; }
+#tab-settings .config-grip:hover { color: var(--text); }
+#tab-settings .config-item.dragging { opacity: 0.4; }
+#tab-settings .config-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+#tab-settings .config-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Color swatch (native color picker) and inline rename box */
+#tab-settings .config-color {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+#tab-settings .config-color::-webkit-color-swatch-wrapper { padding: 0; }
+#tab-settings .config-color::-webkit-color-swatch { border: none; border-radius: 50%; }
+#tab-settings .config-color:hover { border-color: var(--muted); }
+/* Looks like the plain name; only the selected text shows it's editable. */
+#tab-settings .config-rename-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  outline: none;
+}
 
 /* Database path as a code-style well */
 #tab-settings .db-path {

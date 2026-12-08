@@ -6,6 +6,19 @@ const DEFAULT_TASK_TYPES = ['Ticket', 'Infra', 'Ad-hoc'];
 const DEFAULT_PRIORITIES = ['Highest', 'High', 'Neutral', 'Low'];
 const DEFAULT_STATUSES = ['Not started', 'In progress', 'Done', 'Blocked'];
 
+// Colors for the type/priority capsules. Anything without a stored or built-in
+// color (e.g. a newly added type) gets DEFAULT_COLOR until the user picks one.
+const DEFAULT_COLOR = '#6b7280';
+const DEFAULT_TYPE_COLORS = { Ticket: '#2f6fed', Infra: '#7c3aed', 'Ad-hoc': '#ea8a1f' };
+const DEFAULT_PRIORITY_COLORS = { Highest: '#d64545', High: '#ea8a1f', Neutral: '#6b7280', Low: '#6b7280' };
+
+// Per list: the settings key, the settings key holding its colors, the tasks
+// column that stores the name, and the built-in color defaults.
+const CONFIG_KINDS = {
+  taskTypes: { column: 'type', colorsKey: 'taskTypeColors', defaults: DEFAULT_TYPE_COLORS },
+  priorities: { column: 'priority', colorsKey: 'priorityColors', defaults: DEFAULT_PRIORITY_COLORS },
+};
+
 const TASK_AGGREGATES_SQL = `
   (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id) AS comment_count,
   (SELECT COUNT(*) FROM pomodoro_sessions p WHERE p.task_id = t.id) AS pomodoro_count,
@@ -656,7 +669,54 @@ class ConfigStore {
       statuses: this.getStatuses(),
       doneStatus: this.getDoneStatus(),
       inProgressStatus: this.getInProgressStatus(),
+      colors: {
+        taskTypes: this.getColors('taskTypes'),
+        priorities: this.getColors('priorities'),
+      },
     };
+  }
+
+  // { name: '#rrggbb' } for every item currently in the list.
+  getColors(kind) {
+    const { colorsKey, defaults } = CONFIG_KINDS[kind];
+    const stored = this.settings.get(colorsKey, {});
+    const names = kind === 'taskTypes' ? this.getTaskTypes() : this.getPriorities();
+    const out = {};
+    names.forEach((n) => { out[n] = stored[n] || defaults[n] || DEFAULT_COLOR; });
+    return out;
+  }
+
+  setColor(kind, name, color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return false;
+    const { colorsKey } = CONFIG_KINDS[kind];
+    const stored = this.settings.get(colorsKey, {});
+    stored[name] = color.toLowerCase();
+    this.settings.set(colorsKey, stored);
+    return true;
+  }
+
+  // Renames a type/priority everywhere: the list, its color, and every task
+  // (including soft-deleted ones) that uses it.
+  renameItem(kind, from, to) {
+    const { column, colorsKey } = CONFIG_KINDS[kind];
+    const list = kind === 'taskTypes' ? this.getTaskTypes() : this.getPriorities();
+    const name = String(to || '').trim();
+    if (!name) return { ok: false, error: 'Name cannot be empty.' };
+    if (!list.includes(from)) return { ok: false, error: 'That item no longer exists.' };
+    if (name === from) return { ok: true };
+    if (list.some((n) => n !== from && n.toLowerCase() === name.toLowerCase())) {
+      return { ok: false, error: `"${name}" already exists.` };
+    }
+    const db = this.settings.db;
+    db.transaction(() => {
+      db.prepare(`UPDATE tasks SET ${column} = ? WHERE ${column} = ?`).run(name, from);
+      const next = list.map((n) => (n === from ? name : n));
+      if (kind === 'taskTypes') this.setTaskTypes(next); else this.setPriorities(next);
+      const stored = this.settings.get(colorsKey, {});
+      if (stored[from]) { stored[name] = stored[from]; delete stored[from]; }
+      this.settings.set(colorsKey, stored);
+    })();
+    return { ok: true };
   }
 
   getTaskTypes() { return this.settings.get('taskTypes', DEFAULT_TASK_TYPES); }

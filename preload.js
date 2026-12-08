@@ -62,6 +62,8 @@ contextBridge.exposeInMainWorld('api', {
     getAll: () => ipcRenderer.invoke('config:getAll'),
     setTaskTypes: (list) => ipcRenderer.invoke('config:setTaskTypes', { list }),
     setPriorities: (list) => ipcRenderer.invoke('config:setPriorities', { list }),
+    setColor: (kind, name, color) => ipcRenderer.invoke('config:setColor', { kind, name, color }),
+    rename: (kind, from, to) => ipcRenderer.invoke('config:rename', { kind, from, to }),
   },
   data: {
     export: () => ipcRenderer.invoke('data:export'),

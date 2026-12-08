@@ -1,4 +1,5 @@
 import { ensureCommentEditor, renderComments, restoreCommentDraft, saveCommentDraft } from '../comments/comments.js';
+import { paintBadge } from '../core/colors.js';
 import { populateSelectWithCurrent } from '../core/dom.js';
 import { dueFromInputs, formatDuration, friendlyDateTime, pad, toDateStr } from '../core/format.js';
 import { CONFIG, state } from '../core/state.js';
@@ -28,6 +29,21 @@ export async function openTaskDetail(taskId) {
   await renderTaskDetail();
 }
 
+// The capsules at the top of the detail panel, colored from Settings.
+// A "Neutral" priority shows no capsule, as in the task rows.
+function paintDetailBadges(type, priority) {
+  const typeBadge = document.getElementById('detail-type-badge');
+  typeBadge.textContent = type;
+  typeBadge.className = 'type-badge';
+  paintBadge(typeBadge, 'taskTypes', type);
+
+  const prioBadge = document.getElementById('detail-priority-badge');
+  prioBadge.textContent = priority;
+  prioBadge.className = 'priority-badge';
+  prioBadge.hidden = priority === 'Neutral';
+  paintBadge(prioBadge, 'priorities', priority);
+}
+
 export async function renderTaskDetail() {
   ensureCommentEditor();
 
@@ -37,12 +53,7 @@ export async function renderTaskDetail() {
     return;
   }
 
-  document.getElementById('detail-type-badge').textContent = task.type;
-  document.getElementById('detail-type-badge').className = `type-badge ${task.type}`;
-
-  const prioBadge = document.getElementById('detail-priority-badge');
-  prioBadge.textContent = task.priority;
-  prioBadge.className = `priority-badge ${task.priority}`;
+  paintDetailBadges(task.type, task.priority);
 
   document.getElementById('detail-text').value = task.text;
   populateSelectWithCurrent(document.getElementById('detail-type'), CONFIG.taskTypes, task.type);
@@ -82,12 +93,7 @@ async function saveDetailField() {
     await renderTaskReminders(); // relative reminders follow the new deadline
   }
 
-  const prioBadge = document.getElementById('detail-priority-badge');
-  prioBadge.textContent = priority;
-  prioBadge.className = `priority-badge ${priority}`;
-  const typeBadge = document.getElementById('detail-type-badge');
-  typeBadge.textContent = type;
-  typeBadge.className = `type-badge ${type}`;
+  paintDetailBadges(type, priority);
 }
 
 export function setupTaskDetail() {

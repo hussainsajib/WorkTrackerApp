@@ -1,5 +1,6 @@
 import { populateSelectSticky } from '../core/dom.js';
-import { ARROW_DOWN_ICON_SVG, ARROW_UP_ICON_SVG, TRASH_ICON_SVG } from '../core/icons.js';
+import { colorFor } from '../core/colors.js';
+import { GRIP_ICON_SVG, TRASH_ICON_SVG } from '../core/icons.js';
 import { CONFIG } from '../core/state.js';
 import { refreshPomodoroTaskOptions } from '../pomodoro/pomodoro.js';
 import { renderTasks } from '../tasks/allTasks.js';
@@ -10,6 +11,50 @@ const CONFIG_SETTERS = {
   priorities: (list) => window.api.config.setPriorities(list),
 };
 
+// Drag-and-drop reordering. A row is only draggable while its grip is held
+// (see the mousedown above); dropping on the top or bottom half of another
+// row in the same list inserts before or after it.
+let drag = null; // { key, idx } of the row being dragged
+
+function clearDropMarks(row) {
+  const list = row.parentElement;
+  if (list) list.querySelectorAll('.drop-before, .drop-after').forEach((r) => r.classList.remove('drop-before', 'drop-after'));
+}
+
+function setupRowDrag(key, idx, row) {
+  row.addEventListener('dragstart', (e) => {
+    drag = { key, idx };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(idx));
+    row.classList.add('dragging');
+  });
+  row.addEventListener('dragend', () => {
+    drag = null;
+    row.draggable = false;
+    row.classList.remove('dragging');
+    clearDropMarks(row);
+  });
+  row.addEventListener('dragover', (e) => {
+    if (!drag || drag.key !== key) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const rect = row.getBoundingClientRect();
+    const after = e.clientY > rect.top + rect.height / 2;
+    clearDropMarks(row);
+    row.classList.add(after ? 'drop-after' : 'drop-before');
+  });
+  row.addEventListener('drop', (e) => {
+    if (!drag || drag.key !== key) return;
+    e.preventDefault();
+    const rect = row.getBoundingClientRect();
+    let to = idx + (e.clientY > rect.top + rect.height / 2 ? 1 : 0);
+    if (drag.idx < to) to -= 1; // the dragged row leaves its old slot first
+    const from = drag.idx;
+    clearDropMarks(row);
+    if (to !== from) reorderConfigItem(key, from, to);
+  });
+}
+
 function renderConfigList(key, list) {
   const container = document.getElementById(`config-${key}-list`);
   container.innerHTML = '';
@@ -17,26 +62,33 @@ function renderConfigList(key, list) {
     const row = document.createElement('div');
     row.className = 'config-item';
 
+    // Drag by the grip only, so the color picker and rename box stay usable.
+    const grip = document.createElement('span');
+    grip.className = 'config-grip';
+    grip.innerHTML = GRIP_ICON_SVG;
+    grip.title = 'Drag to reorder';
+    grip.addEventListener('mousedown', () => { row.draggable = true; });
+    grip.addEventListener('mouseup', () => { row.draggable = false; }); // a click without a drag
+    row.appendChild(grip);
+    setupRowDrag(key, idx, row);
+
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.className = 'config-color';
+    color.value = colorFor(key, item);
+    color.title = 'Pick a color';
+    color.setAttribute('aria-label', `Color for ${item}`);
+    // `change` fires once the picker is closed, so one save per choice.
+    color.addEventListener('change', () => setConfigColor(key, item, color.value));
+    row.appendChild(color);
+
     const name = document.createElement('span');
     name.className = 'config-item-name';
     name.textContent = item;
+    name.title = 'Double-click to rename';
     row.appendChild(name);
 
-    const upBtn = document.createElement('button');
-    upBtn.innerHTML = ARROW_UP_ICON_SVG;
-    upBtn.title = 'Move up';
-    upBtn.setAttribute('aria-label', 'Move up');
-    upBtn.disabled = idx === 0;
-    upBtn.addEventListener('click', () => reorderConfigItem(key, idx, idx - 1));
-    row.appendChild(upBtn);
-
-    const downBtn = document.createElement('button');
-    downBtn.innerHTML = ARROW_DOWN_ICON_SVG;
-    downBtn.title = 'Move down';
-    downBtn.setAttribute('aria-label', 'Move down');
-    downBtn.disabled = idx === list.length - 1;
-    downBtn.addEventListener('click', () => reorderConfigItem(key, idx, idx + 1));
-    row.appendChild(downBtn);
+    name.addEventListener('dblclick', () => startRename(key, item, row, name));
 
     const removeBtn = document.createElement('button');
     removeBtn.className = 'config-remove';
@@ -51,11 +103,51 @@ function renderConfigList(key, list) {
   });
 }
 
-async function applyConfigListChange(key, list) {
-  const updated = await CONFIG_SETTERS[key](list);
-  CONFIG[key] = updated;
-  renderConfigList(key, updated);
+// Re-reads the whole config (lists and colors) and redraws both lists.
+async function reloadConfig() {
+  Object.assign(CONFIG, await window.api.config.getAll());
+  renderConfigList('taskTypes', CONFIG.taskTypes);
+  renderConfigList('priorities', CONFIG.priorities);
   await afterConfigChange();
+}
+
+async function applyConfigListChange(key, list) {
+  await CONFIG_SETTERS[key](list);
+  await reloadConfig();
+}
+
+async function setConfigColor(key, name, color) {
+  await window.api.config.setColor(key, name, color);
+  await reloadConfig();
+}
+
+// Swaps the name for a text box. Enter or blur saves, Escape cancels.
+function startRename(key, oldName, row, nameEl) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'config-rename-input';
+  input.value = oldName;
+  input.autocomplete = 'off';
+  row.replaceChild(input, nameEl);
+  input.focus();
+  input.select();
+
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const next = input.value.trim();
+    if (save && next && next !== oldName) {
+      const res = await window.api.config.rename(key, oldName, next);
+      if (!res.ok) alert(res.error);
+    }
+    await reloadConfig();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') finish(true);
+    else if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
 }
 
 function reorderConfigItem(key, fromIdx, toIdx) {
