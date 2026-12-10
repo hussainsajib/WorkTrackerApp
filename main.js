@@ -125,24 +125,45 @@ function createWidgetWindow() {
   widgetWindow.loadFile(path.join(__dirname, 'src', 'widget', 'widget.html'));
   widgetWindow.webContents.on('did-finish-load', () => {
     widgetReady = true;
-    if (widgetState) widgetWindow.webContents.send('widget:state', widgetState);
+    updateWidget(); // sends the state and shows the pill now that it has content
   });
-  widgetWindow.on('closed', () => {
+  const win = widgetWindow;
+  win.on('closed', () => {
+    if (widgetWindow !== win) return; // a newer pill already replaced this one
     widgetWindow = null;
     widgetReady = false;
+    widgetDragOrigin = null;
   });
 }
 
+// The pill is destroyed when it should be hidden and rebuilt when it should
+// show again, instead of hide()/showInactive(). A transparent, non-focusable
+// window on Windows can stop receiving mouse input after a hide/show cycle,
+// which made dragging and the buttons work only some of the time.
 function updateWidget() {
   const mainHidden = !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized() || !mainWindow.isVisible();
   const shouldShow = !isQuitting && mainHidden && !!(widgetState && widgetState.started);
   if (shouldShow) {
-    if (!widgetWindow) createWidgetWindow();
-    if (widgetReady) widgetWindow.webContents.send('widget:state', widgetState);
+    if (!widgetWindow) { createWidgetWindow(); return; } // shown from did-finish-load
+    if (!widgetReady) return;
+    widgetWindow.webContents.send('widget:state', widgetState);
     if (!widgetWindow.isVisible()) widgetWindow.showInactive();
-  } else if (widgetWindow && widgetWindow.isVisible()) {
-    widgetWindow.hide();
+  } else if (widgetWindow && !widgetWindow.isDestroyed()) {
+    widgetWindow.destroy();
   }
+}
+
+// Brings the main window forward. A click on the non-focusable pill doesn't
+// give this process foreground rights, so Windows can swallow a plain focus();
+// toggling always-on-top forces the window to the front reliably.
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.setAlwaysOnTop(true);
+  mainWindow.focus();
+  mainWindow.setAlwaysOnTop(false);
+  return true;
 }
 
 function createTray() {
@@ -312,14 +333,18 @@ function setupIpc() {
   ipcMain.handle('widget:dragStart', () => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return false;
     const [x, y] = widgetWindow.getPosition();
-    widgetDragOrigin = { x, y };
+    // Track the OS cursor in main (same DIP space as setBounds) instead of the
+    // renderer's screenX/Y, which can disagree across mixed-DPI monitors.
+    const cursor = screen.getCursorScreenPoint();
+    widgetDragOrigin = { x, y, cx: cursor.x, cy: cursor.y };
     return true;
   });
-  ipcMain.handle('widget:dragMove', (_e, { dx, dy }) => {
+  ipcMain.handle('widget:dragMove', () => {
     if (!widgetWindow || widgetWindow.isDestroyed() || !widgetDragOrigin) return false;
+    const cursor = screen.getCursorScreenPoint();
     widgetWindow.setBounds({
-      x: Math.round(widgetDragOrigin.x + dx),
-      y: Math.round(widgetDragOrigin.y + dy),
+      x: Math.round(widgetDragOrigin.x + cursor.x - widgetDragOrigin.cx),
+      y: Math.round(widgetDragOrigin.y + cursor.y - widgetDragOrigin.cy),
       width: WIDGET_W,
       height: WIDGET_H,
     });
@@ -332,13 +357,7 @@ function setupIpc() {
     settings.set('pomodoroWidgetPos', { x, y });
     return true;
   });
-  ipcMain.handle('widget:open', () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return false;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-    return true;
-  });
+  ipcMain.handle('widget:open', () => showMainWindow());
 
   ipcMain.handle('activity:listForDate', (_e, { dateStr }) => activity.listForDate(dateStr));
   ipcMain.handle('activity:datesWithActivity', () => activity.listDatesWithActivity());
@@ -556,11 +575,7 @@ function setupIpc() {
 }
 
 app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  }
+  showMainWindow();
 });
 
 // Makes the native title bar (and other OS chrome) follow the app's theme
